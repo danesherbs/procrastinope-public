@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Procrastinope</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            '50': '#f0f9ff',
+                            '100': '#e0f2fe',
+                            '200': '#bae6fd',
+                            '300': '#7dd3fc',
+                            '400': '#38bdf8',
+                            '500': '#0ea5e9',
+                            '600': '#0284c7',
+                            '700': '#0369a1',
+                            '800': '#075985',
+                            '900': '#0c4a6e',
+                            '950': '#082f49'
+                        },
+                        darkbg: '#1e1e1e',
+                        darkcard: '#2d2d2d',
+                        darkhighlight: '#3c3c3c'
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .btn {
+                @apply px-4 py-2 font-semibold rounded-lg shadow-md focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-opacity-75 transition-all;
+            }
+            .btn-primary {
+                @apply bg-primary-600 text-white hover:bg-primary-700;
+            }
+            .btn-secondary {
+                @apply bg-gray-600 text-white hover:bg-gray-700;
+            }
+            .btn-danger {
+                @apply bg-red-600 text-white hover:bg-red-700;
+            }
+            .card {
+                @apply bg-darkcard rounded-lg shadow-md p-6;
+            }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+            20%, 40%, 60%, 80% { transform: translateX(4px); }
+        }
+
+        .animate-shake {
+            animation: shake 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-darkbg text-gray-200 min-h-screen">
+    <div id="app" class="container mx-auto px-4 py-8">
+        <header class="mb-8">
+            <h1 class="text-3xl font-bold text-primary-400">Procrastinope</h1>
+            <p class="text-gray-400">Focus on what matters by blocking distractions</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Sidebar with actions -->
+            <div class="md:col-span-1">
+                <div class="card mb-6">
+                    <h2 class="text-xl font-semibold mb-4 text-primary-300">Actions</h2>
+                    <div class="space-y-4">
+                        <button id="create-blocklist-btn" class="btn btn-primary w-full">
+                            Create Block List
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2 class="text-xl font-semibold mb-6 text-primary-300">Settings</h2>
+
+                    <div class="space-y-6">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-300">Challenge Length</label>
+                                    <p class="text-xs text-gray-500 mt-1">Change challenge difficulty. Reducing length requires challenge verification.</p>
+                                </div>
+                                <button id="edit-challenge-length"
+                                        class="btn btn-secondary text-xs px-4 py-2 min-w-[100px] transition-all duration-200 flex items-center justify-center whitespace-nowrap">
+                                    Edit
+                                </button>
+                            </div>
+                            <!-- Inline edit controls replaced by modal -->
+                            <input id="challenge-length" type="number" min="1" max="128" class="hidden" aria-hidden="true">
+                            <div id="challenge-length-actions" class="hidden" aria-hidden="true"></div>
+                        </div>
+
+                        <div class="border-t border-gray-700 pt-6">
+                            <div class="flex items-center justify-between mb-3">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-300">Auto-Restart</label>
+                                    <p class="text-xs text-gray-500 mt-1">Automatically restart the application if it stops running, preventing bypass attempts.</p>
+                                </div>
+                                <button id="toggle-auto-restart"
+                                        class="btn btn-secondary text-xs px-4 py-2 min-w-[100px] transition-all duration-200 flex items-center justify-center whitespace-nowrap">
+                                    Enable
+                                </button>
+                            </div>
+                        </div>
+                        <div class="border-t border-gray-700 pt-6">
+                            <div class="flex items-center justify-between mb-3">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-300">Shutdown Application</label>
+                                    <p class="text-xs text-gray-500 mt-1">Completely shut down the application.</p>
+                                </div>
+                                <button id="shutdown-app-btn"
+                                        class="btn btn-danger text-xs px-4 py-2 min-w-[100px] transition-all duration-200 flex items-center justify-center whitespace-nowrap">
+                                    Shutdown
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main content -->
+            <div class="md:col-span-2">
+                <div class="card">
+                    <h2 class="text-xl font-semibold text-primary-300 mb-4">Block Lists</h2>
+
+                    <div id="blocklists-container" class="space-y-4">
+                        <!-- Block lists will be loaded here -->
+                        <div class="text-gray-400 text-center py-8">
+                            Loading block lists...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Challenge Length Modal -->
+    <div id="edit-challenge-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center hidden z-40">
+        <div class="bg-darkcard rounded-lg p-6 max-w-md w-full">
+            <h3 class="text-xl font-semibold mb-2 text-primary-300">Edit Challenge Length</h3>
+            <p class="mb-4 text-gray-200">Enter a value between 1 and 128.</p>
+            <input id="edit-challenge-input" type="number" min="1" max="128"
+                   class="w-full bg-darkbg border border-gray-600 rounded-lg p-3 text-white text-sm
+                          focus:border-primary-500 focus:ring-2 focus:ring-primary-500 focus:ring-opacity-50
+                          transition-all duration-200"
+                   placeholder="Enter length (1-128)">
+            <div class="h-5 mt-2">
+                <p id="edit-challenge-error" class="text-xs text-red-500 hidden" role="alert" aria-live="polite"></p>
+            </div>
+            <div class="flex justify-end space-x-3 mt-3">
+                <button id="cancel-edit-challenge" class="btn btn-secondary">Cancel</button>
+                <button id="save-edit-challenge" class="btn btn-primary opacity-50 cursor-not-allowed" disabled>Save</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications Container -->
+    <div id="toast-container" class="fixed top-4 left-1/2 transform -translate-x-1/2 z-[9999] space-y-2 flex flex-col items-center"></div>
+
+    <!-- Challenge Modal -->
+    <div id="challenge-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center hidden z-50">
+        <div class="bg-darkcard rounded-lg p-6 max-w-md w-full">
+            <h3 class="text-xl font-semibold mb-4 text-primary-300">Challenge Required</h3>
+            <p class="mb-4">To continue, please type the following string:</p>
+            <div id="challenge-text" class="bg-darkbg p-3 rounded mb-4 font-mono text-primary-400 text-center break-all"></div>
+            <input id="challenge-input" type="text" class="w-full bg-darkbg border border-gray-700 rounded p-2 mb-4 text-white" placeholder="Type the challenge string here">
+            <div class="flex justify-end space-x-3">
+                <button id="cancel-challenge" class="btn btn-secondary">Cancel</button>
+                <button id="submit-challenge" class="btn btn-primary">Submit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Block List Modal -->
+    <div id="create-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center hidden">
+        <div class="bg-darkcard rounded-lg p-6 max-w-md w-full">
+            <h3 class="text-xl font-semibold mb-4 text-primary-300">Create Block List</h3>
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-1">Name</label>
+                <input id="new-blocklist-name" type="text" class="w-full bg-darkbg border border-gray-700 rounded p-2 text-white" placeholder="e.g., Social Media">
+            </div>
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-primary-300 mb-3">Suggested Blocklists</label>
+                <div id="suggested-inline" class="space-y-2">
+                    <div class="text-gray-500 text-sm text-center py-2">Loading templates...</div>
+                </div>
+            </div>
+            <div class="flex justify-end space-x-3">
+                <button id="cancel-create" class="btn btn-secondary">Cancel</button>
+                <button id="submit-create" class="btn btn-primary">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Item Modal -->
+    <div id="add-item-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center hidden">
+        <div class="bg-darkcard rounded-lg p-6 max-w-md w-full">
+            <h3 class="text-xl font-semibold mb-4 text-primary-300">Add Item</h3>
+            <div class="mb-4">
+                <label class="block text-sm font-medium mb-1">Website</label>
+                <input id="new-item-value" type="text" class="w-full bg-darkbg border border-gray-700 rounded p-2 text-white" placeholder="Enter domain (e.g., facebook.com)">
+            </div>
+            <div class="flex justify-end space-x-3">
+                <button id="cancel-add-item" class="btn btn-secondary">Cancel</button>
+                <button id="submit-add-item" class="btn btn-primary">Add</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Generic Confirmation Modal -->
+    <div id="confirmation-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center hidden z-40">
+        <div class="bg-darkcard rounded-lg p-6 max-w-md w-full">
+            <h3 id="confirmation-title" class="text-xl font-semibold mb-4 text-primary-400">Confirm Action</h3>
+            <p id="confirmation-message" class="mb-4 text-gray-300"></p>
+            <p id="confirmation-warning" class="mb-6 text-sm text-gray-400 hidden"></p>
+            <div class="flex justify-end space-x-3">
+                <button id="cancel-confirmation" class="btn btn-secondary">Cancel</button>
+                <button id="confirm-action" class="btn btn-primary">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="delete-confirmation-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center hidden z-40">
+        <div class="bg-darkcard rounded-lg p-6 max-w-md w-full">
+            <h3 class="text-xl font-semibold mb-4 text-red-400">Confirm Deletion</h3>
+            <p id="delete-confirmation-message" class="mb-4"></p>
+            <p class="mb-6 text-sm text-gray-400">This action cannot be undone.</p>
+            <div class="flex justify-end space-x-3">
+                <button id="cancel-delete" class="btn btn-secondary">Cancel</button>
+                <button id="confirm-delete" class="btn btn-danger">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Suggested Block Lists Modal removed; integrated into Create modal -->
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Load block lists and settings when page loads
+            loadBlockLists();
+            loadSettings();
+
+            // Event listeners for buttons
+            document.getElementById('create-blocklist-btn').addEventListener('click', showCreateModal);
+            document.getElementById('cancel-create').addEventListener('click', hideCreateModal);
+            document.getElementById('submit-create').addEventListener('click', createBlockList);
+            // Suggested lists moved into Create modal
+            document.getElementById('toggle-auto-restart').addEventListener('click', handleAutoRestartToggle);
+            document.getElementById('shutdown-app-btn').addEventListener('click', handleShutdownApp);
+
+            // Auto-save challenge length when changed
+            // Challenge length controls: enable Save/Cancel on change
+            document.getElementById('edit-challenge-length').addEventListener('click', () => {
+                const modal = document.getElementById('edit-challenge-modal');
+                const input = document.getElementById('edit-challenge-input');
+                const errorEl = document.getElementById('edit-challenge-error');
+                input.value = currentChallengeLength;
+                errorEl.classList.add('hidden');
+                errorEl.textContent = '';
+                input.classList.remove('border-red-600', 'focus:border-red-500', 'focus:ring-red-500');
+                input.classList.add('border-gray-600', 'focus:border-primary-500', 'focus:ring-primary-500');
+                setButtonEnabled(document.getElementById('save-edit-challenge'), false);
+                modal.classList.remove('hidden');
+                input.focus();
+            });
+            document.getElementById('cancel-edit-challenge').addEventListener('click', () => {
+                document.getElementById('edit-challenge-modal').classList.add('hidden');
+            });
+            document.getElementById('edit-challenge-input').addEventListener('input', () => {
+                validateEditChallenge();
+            });
+            document.getElementById('edit-challenge-input').addEventListener('keydown', (e) => {
+                const saveBtn = document.getElementById('save-edit-challenge');
+                if (e.key === 'Enter' && saveBtn && !saveBtn.disabled) {
+                    e.preventDefault();
+                    document.getElementById('save-edit-challenge').click();
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    document.getElementById('cancel-edit-challenge').click();
+                }
+            });
+            document.getElementById('save-edit-challenge').addEventListener('click', async () => {
+                const input = document.getElementById('edit-challenge-input');
+                const candidate = parseInt(input.value, 10);
+                const minVal = 1, maxVal = 128;
+                if (Number.isNaN(candidate) || candidate < minVal || candidate > maxVal) {
+                    validateEditChallenge();
+                    return;
+                }
+                const currentLength = parseInt(currentChallengeLength, 10);
+                const doSave = async (challenge) => {
+                    const { status } = await fetchApi('/settings', {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ settings: { challenge_length: candidate }, challenge })
+                    });
+                    if (status === 200) {
+                        if (challenge) hideChallengeModal();
+                        currentChallengeLength = candidate;
+                        // Sidebar no longer shows the current value
+                        showSuccess('Challenge length saved');
+                        document.getElementById('edit-challenge-modal').classList.add('hidden');
+                    } else {
+                        showError('Failed to update settings');
+                    }
+                };
+                if (candidate < currentLength) {
+                    getChallengeAndExecute(async (challenge) => { await doSave(challenge); });
+                } else {
+                    await doSave(null);
+                }
+            });
+
+            // Generic confirmation modal event listeners
+            document.getElementById('cancel-confirmation').addEventListener('click', hideConfirmationModal);
+            document.getElementById('confirm-action').addEventListener('click', executeConfirmationAction);
+            document.getElementById('cancel-challenge').addEventListener('click', hideChallengeModal);
+            document.getElementById('submit-challenge').addEventListener('click', submitChallenge);
+            document.getElementById('cancel-add-item').addEventListener('click', hideAddItemModal);
+            document.getElementById('submit-add-item').addEventListener('click', addItem);
+            document.getElementById('cancel-delete').addEventListener('click', hideDeleteConfirmationModal);
+            document.getElementById('confirm-delete').addEventListener('click', confirmDelete);
+
+            // Paste protection for challenge input
+            setupChallengeInputProtection();
+
+            // Setup keyboard and click-outside support for modal forms
+            setupModalKeyboardAndClickSupport();
+
+            function setupChallengeInputProtection() {
+                // Setup paste protection for challenge input field
+                // Prevents copy/paste to ensure users must manually type challenges
+                // Blocks: paste events, keyboard shortcuts, context menu, length jumps
+                const challengeInput = document.getElementById('challenge-input');
+                let lastInputLength = 0;
+
+                // Block paste events
+                challengeInput.addEventListener('paste', (e) => {
+                    e.preventDefault();
+                    showError('Please type the challenge manually');
+                });
+
+                // Block cut and copy events
+                challengeInput.addEventListener('cut', (e) => {
+                    e.preventDefault();
+                });
+
+                challengeInput.addEventListener('copy', (e) => {
+                    e.preventDefault();
+                });
+
+                // Block right-click context menu
+                challengeInput.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                });
+
+                // Block common keyboard shortcuts
+                challengeInput.addEventListener('keydown', (e) => {
+                    // Block Ctrl+V, Cmd+V (paste)
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
+                        e.preventDefault();
+                        showError('Please type the challenge manually');
+                        return;
+                    }
+
+                    // Block Ctrl+C, Cmd+C (copy)
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
+                        e.preventDefault();
+                        return;
+                    }
+
+                    // Block Ctrl+X, Cmd+X (cut)
+                    if ((e.ctrlKey || e.metaKey) && e.key === 'x') {
+                        e.preventDefault();
+                        return;
+                    }
+                });
+
+                // Length jump detection
+                challengeInput.addEventListener('input', (e) => {
+                    const currentLength = e.target.value.length;
+
+                    // Check for sudden length increase (more than 1 character added)
+                    if (currentLength - lastInputLength > 1) {
+                        // Clear the field and show error
+                        e.target.value = '';
+                        lastInputLength = 0;
+                        showError('Please type the challenge manually - detected paste attempt');
+                        return;
+                    }
+
+                    lastInputLength = currentLength;
+                });
+
+                // Reset length tracking when modal is shown
+                challengeInput.addEventListener('focus', () => {
+                    lastInputLength = challengeInput.value.length;
+                });
+            }
+
+            function setupModalKeyboardAndClickSupport() {
+                // Setup keyboard and click-outside support for all modal forms
+                // Maps modals to their primary action and cancel buttons
+                const modalMappings = [
+                    { modal: 'create-modal', primaryButton: 'submit-create', cancelButton: 'cancel-create' },
+                    { modal: 'add-item-modal', primaryButton: 'submit-add-item', cancelButton: 'cancel-add-item' },
+                    { modal: 'settings-modal', primaryButton: 'save-settings', cancelButton: 'cancel-settings' },
+                    { modal: 'challenge-modal', primaryButton: 'submit-challenge', cancelButton: 'cancel-challenge' },
+                    { modal: 'delete-confirmation-modal', primaryButton: 'confirm-delete', cancelButton: 'cancel-delete' },
+                    { modal: 'confirmation-modal', primaryButton: 'confirm-action', cancelButton: 'cancel-confirmation' },
+                    { modal: 'edit-challenge-modal', primaryButton: 'save-edit-challenge', cancelButton: 'cancel-edit-challenge' },
+                    { modal: 'suggested-blocklists-modal', primaryButton: null, cancelButton: 'close-suggested' }
+                ];
+
+                // Global keyboard handler for all modals
+                document.addEventListener('keydown', (e) => {
+                    // Find which modal is currently visible
+                    const visibleModal = modalMappings.find(({ modal }) => {
+                        const modalElement = document.getElementById(modal);
+                        return modalElement && !modalElement.classList.contains('hidden');
+                    });
+
+                    if (visibleModal) {
+                        const primaryButtonElement = visibleModal.primaryButton ? document.getElementById(visibleModal.primaryButton) : null;
+                        const cancelButtonElement = document.getElementById(visibleModal.cancelButton);
+
+                        if (e.key === 'Enter' && primaryButtonElement) {
+                            e.preventDefault();
+                            primaryButtonElement.click();
+                        } else if (e.key === 'Escape' && cancelButtonElement) {
+                            e.preventDefault();
+                            cancelButtonElement.click();
+                        }
+                    }
+                });
+
+                modalMappings.forEach(({ modal, cancelButton }) => {
+                    const modalElement = document.getElementById(modal);
+                    const cancelButtonElement = document.getElementById(cancelButton);
+
+                    if (modalElement && cancelButtonElement) {
+                        // Click outside to close
+                        modalElement.addEventListener('click', (e) => {
+                            // Only close if clicking the modal backdrop (not the modal content)
+                            if (e.target === modalElement && !modalElement.classList.contains('hidden')) {
+                                cancelButtonElement.click();
+                            }
+                        });
+                    }
+                });
+            }
+
+            // API Functions
+            async function fetchApi(url, options = {}) {
+                try {
+                    const response = await fetch(url, options);
+                    const data = await response.json();
+                    return { data, status: response.status };
+                } catch (error) {
+                    console.error('API error:', error);
+                    return { error: 'Network error', status: 500 };
+                }
+            }
+
+            async function loadBlockLists() {
+                const { data, status } = await fetchApi('/blocklists');
+
+                if (status === 200) {
+                    displayBlockLists(data);
+                } else {
+                    showError('Failed to load block lists');
+                }
+            }
+
+            function displayBlockLists(blocklists) {
+                const container = document.getElementById('blocklists-container');
+
+                if (blocklists.length === 0) {
+                    container.innerHTML = `
+                        <div class="text-gray-400 text-center py-8">
+                            No block lists found. Create one to get started.
+                        </div>
+                    `;
+                    return;
+                }
+
+                container.innerHTML = '';
+
+                blocklists.forEach(blocklist => {
+                    const blocklistEl = document.createElement('div');
+                    blocklistEl.className = 'bg-darkhighlight rounded-lg p-4';
+
+                    const itemsList = blocklist.items.map(item =>
+                        `<li class="flex justify-between items-center py-1">
+                            <span class="font-mono">${item}</span>
+                            <button class="text-red-400 hover:text-red-300 inline-flex items-center" data-action="remove-item" data-name="${blocklist.name}" data-item="${item}" data-enabled="${blocklist.enabled}" aria-label="Remove ${item} from ${blocklist.name}${blocklist.enabled ? ' (Requires challenge)' : ''}" title="${blocklist.enabled ? 'Requires typing challenge to remove' : 'Remove this website'}">
+                                <span>Remove</span>${blocklist.enabled ? ' <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" class=\"w-3 h-3 ml-1\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M12 1a5 5 0 00-5 5v3H6a2 2 0 00-2 2v9a2 2 0 002 2h12a2 2 0 002-2v-9a2 2 0 00-2-2h-1V6a5 5 0 00-5-5zm-3 8V6a3 3 0 016 0v3H9z\"/></svg>' : ''}
+                            </button>
+                        </li>`
+                    ).join('') || '<li class="text-gray-400">No items in this block list</li>';
+
+                    blocklistEl.innerHTML = `
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="font-semibold text-lg">
+                                ${blocklist.name}
+                            </h3>
+                            <div class="space-x-2">
+                                ${blocklist.enabled
+                                    ? `<button class=\"btn btn-secondary text-xs px-2 py-1 inline-flex items-center\" data-action=\"disable\" data-name=\"${blocklist.name}\" aria-label=\"Disable ${blocklist.name} (Requires challenge)\" title=\"Requires typing challenge to stop blocking\"><span>Disable</span> <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" class=\"w-3 h-3 ml-1\" aria-hidden=\"true\"><path fill=\"currentColor\" d=\"M12 1a5 5 0 00-5 5v3H6a2 2 0 00-2 2v9a2 2 0 002 2h12a2 2 0 002-2v-9a2 2 0 00-2-2h-1V6a5 5 0 00-5-5zm-3 8V6a3 3 0 016 0v3H9z\"/></svg></button>`
+                                    : `<button class="btn btn-primary text-xs px-2 py-1" data-action="enable" data-name="${blocklist.name}" aria-label="Enable ${blocklist.name}">Enable</button>`
+                                }
+                                <button class="btn btn-danger text-xs px-2 py-1 inline-flex items-center" data-action="delete" data-name="${blocklist.name}" data-enabled="${blocklist.enabled}" aria-label="Delete ${blocklist.name}${blocklist.enabled ? ' (Requires challenge)' : ''}" title="${blocklist.enabled ? 'Requires typing challenge to delete' : 'Delete this block list'}"><span>Delete</span>${blocklist.enabled ? ' <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="w-3 h-3 ml-1" aria-hidden="true"><path fill="currentColor" d="M12 1a5 5 0 00-5 5v3H6a2 2 0 00-2 2v9a2 2 0 002 2h12a2 2 0 002-2v-9a2 2 0 00-2-2h-1V6a5 5 0 00-5-5zm-3 8V6a3 3 0 016 0v3H9z"/></svg>' : ''}</button>
+                            </div>
+                        </div>
+                        <div class="flex items-center text-sm mb-3">
+                            <span class="inline-block w-3 h-3 rounded-full mr-2 ${blocklist.enabled ? 'bg-green-500' : 'bg-red-500'}"></span>
+                            <span>${blocklist.enabled ? 'Enabled' : 'Disabled'}</span>
+                        </div>
+                        <ul class="mt-2 border-t border-gray-700 pt-2 space-y-1">
+                            ${itemsList}
+                        </ul>
+                        <div class="mt-3 pt-2 border-t border-gray-700">
+                            <button class="text-primary-400 hover:text-primary-300 text-sm" data-action="add-item" data-name="${blocklist.name}" data-type="${blocklist.type}">
+                                + Add Item
+                            </button>
+                        </div>
+                    `;
+
+                    container.appendChild(blocklistEl);
+                });
+
+                // Add event listeners for dynamic buttons
+                addButtonEventListeners();
+            }
+
+            function addButtonEventListeners() {
+                // Enable/disable buttons
+                document.querySelectorAll('[data-action="enable"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        showEnableConfirmationModal(btn.dataset.name);
+                    });
+                });
+
+                document.querySelectorAll('[data-action="disable"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        getChallengeAndExecute((challenge) => disableBlockList(btn.dataset.name, challenge));
+                    });
+                });
+
+                // Delete buttons
+                document.querySelectorAll('[data-action="delete"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        showDeleteConfirmationModal(btn.dataset.name, btn.dataset.enabled === 'true');
+                    });
+                });
+
+                // Add item buttons
+                document.querySelectorAll('[data-action="add-item"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        showAddItemModal(btn.dataset.name, btn.dataset.type);
+                    });
+                });
+
+                // Remove item buttons
+                document.querySelectorAll('[data-action="remove-item"]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const isEnabled = btn.dataset.enabled === 'true';
+                        if (isEnabled) {
+                            getChallengeAndExecute((challenge) => removeItem(btn.dataset.name, btn.dataset.item, challenge));
+                        } else {
+                            showItemRemovalConfirmationModal(btn.dataset.name, btn.dataset.item);
+                        }
+                    });
+                });
+            }
+
+
+            // Block List Operations
+            async function createBlockList() {
+                const name = document.getElementById('new-blocklist-name').value.trim();
+                const type = 'website';
+
+                if (!name) {
+                    showError('Please enter a name for the block list');
+                    return;
+                }
+
+                const { data, status } = await fetchApi('/blocklists', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, type })
+                });
+
+                if (status === 200) {
+                    hideCreateModal();
+                    loadBlockLists();
+                } else {
+                    showError(data.detail || 'Failed to create block list');
+                }
+            }
+
+            async function enableBlockList(name) {
+                const { data, status } = await fetchApi(`/blocklists/${encodeURIComponent(name)}/enable`, {
+                    method: 'PUT'
+                });
+
+                if (status === 200) {
+                    loadBlockLists();
+                    showSuccess(`Enabled "${name}"`);
+                } else {
+                    showError(data.detail || 'Failed to enable block list');
+                }
+            }
+
+            async function disableBlockList(name, challenge) {
+                const { data, status } = await fetchApi(`/blocklists/${encodeURIComponent(name)}/disable?challenge=${encodeURIComponent(challenge)}`, {
+                    method: 'PUT'
+                });
+
+                if (status === 200) {
+                    hideChallengeModal();
+                    loadBlockLists();
+                    showSuccess(`Disabled "${name}"`);
+                } else {
+                    showError(data.detail || 'Failed to disable block list');
+                }
+            }
+
+            async function deleteBlockList(name, challenge = null) {
+                const url = challenge
+                    ? `/blocklists/${encodeURIComponent(name)}?challenge=${encodeURIComponent(challenge)}`
+                    : `/blocklists/${encodeURIComponent(name)}`;
+
+                const { data, status, error } = await fetchApi(url, {
+                    method: 'DELETE'
+                });
+
+                if (status === 200) {
+                    if (challenge) hideChallengeModal();
+                    loadBlockLists();
+                    showSuccess('Block list deleted successfully');
+                } else {
+                    const errorMessage = data?.detail || error || 'Failed to delete block list';
+                    showError(errorMessage);
+                }
+            }
+
+            async function addItem() {
+                const blockListName = document.getElementById('add-item-modal').dataset.blocklistName;
+                const item = document.getElementById('new-item-value').value.trim();
+
+                if (!item) {
+                    showError('Please enter an item to add');
+                    return;
+                }
+
+                const { data, status } = await fetchApi(`/blocklists/${blockListName}/items`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ item })
+                });
+
+                if (status === 200) {
+                    hideAddItemModal();
+                    loadBlockLists();
+                    showSuccess(`Added "${item}"`);
+                } else {
+                    showError(data.detail || 'Failed to add item');
+                }
+            }
+
+            async function removeItem(name, item, challenge) {
+                const listName = encodeURIComponent(name);
+                const encodedItem = encodeURIComponent(item);
+                const query = challenge ? `?challenge=${encodeURIComponent(challenge)}` : '';
+                const { data, status } = await fetchApi(`/blocklists/${listName}/items/${encodedItem}${query}`, {
+                    method: 'DELETE'
+                });
+
+                if (status === 200) {
+                    hideChallengeModal();
+                    loadBlockLists();
+                    showSuccess(`Removed "${item}"`);
+                } else {
+                    showError(data.detail || 'Failed to remove item');
+                }
+            }
+
+
+            // Challenge handling
+            let pendingAction = null;
+
+            async function getChallengeAndExecute(action) {
+                pendingAction = action;
+
+                const { data, status } = await fetchApi('/challenge');
+
+                if (status === 200) {
+                    document.getElementById('challenge-text').textContent = data.challenge;
+                    document.getElementById('challenge-input').value = '';
+                    showChallengeModal();
+                } else {
+                    showError('Failed to get challenge');
+                }
+            }
+
+            function submitChallenge() {
+                const challenge = document.getElementById('challenge-input').value.trim();
+                const challengeText = document.getElementById('challenge-text').textContent;
+
+                if (challenge !== challengeText) {
+                    // Shake the modal and show error, but keep the challenge and input
+                    const modal = document.getElementById('challenge-modal').querySelector('.bg-darkcard');
+                    modal.classList.add('animate-shake');
+                    setTimeout(() => modal.classList.remove('animate-shake'), 500);
+
+                    showError('Incorrect. Try typing the challenge again.');
+
+                    // Keep the input and focus it so user can correct their mistake
+                    document.getElementById('challenge-input').focus();
+                    return;
+                }
+
+                if (pendingAction) {
+                    pendingAction(challenge);
+                }
+            }
+
+            // Settings
+            let currentChallengeLength = null;
+
+            function setButtonEnabled(button, enabled) {
+                if (!button) return;
+                button.disabled = !enabled;
+                if (enabled) {
+                    button.classList.remove('opacity-50', 'cursor-not-allowed');
+                } else {
+                    button.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+            }
+
+            function updateChallengeIndicators() {
+                const input = document.getElementById('challenge-length');
+                const saveBtn = document.getElementById('save-challenge-length');
+                const cancelBtn = document.getElementById('cancel-challenge-length');
+                // Sidebar no longer shows the current value
+                const errEl = document.getElementById('challenge-length-error');
+
+                const candidate = parseInt(input.value, 10);
+                const current = parseInt(currentChallengeLength ?? input.value, 10);
+                const hasValue = input.value !== '';
+                const minVal = 1;
+                const maxVal = 128;
+                const valid = hasValue && !Number.isNaN(candidate) && candidate >= minVal && candidate <= maxVal;
+                const changed = valid && candidate !== current;
+
+                setButtonEnabled(saveBtn, changed);
+                // Cancel should always be available in edit mode
+                setButtonEnabled(cancelBtn, true);
+
+                if (!valid && hasValue) {
+                    input.setAttribute('aria-invalid', 'true');
+                    input.classList.remove('border-gray-600', 'focus:border-primary-500', 'focus:ring-primary-500');
+                    input.classList.add('border-red-600', 'focus:border-red-500', 'focus:ring-red-500');
+                    if (errEl) {
+                        errEl.classList.remove('hidden');
+                        if (Number.isNaN(candidate)) {
+                            errEl.textContent = 'Please enter a number.';
+                        } else if (candidate < minVal) {
+                            errEl.textContent = `Minimum length is ${minVal}.`;
+                        } else if (candidate > maxVal) {
+                            errEl.textContent = `Maximum length is ${maxVal}.`;
+                        } else {
+                            errEl.textContent = 'Invalid value.';
+                        }
+                    }
+                } else {
+                    input.removeAttribute('aria-invalid');
+                    input.classList.remove('border-red-600', 'focus:border-red-500', 'focus:ring-red-500');
+                    input.classList.add('border-gray-600', 'focus:border-primary-500', 'focus:ring-primary-500');
+                    if (errEl) {
+                        errEl.classList.add('hidden');
+                        errEl.textContent = '';
+                    }
+                }
+
+                // No longer display current/pending badges in sidebar
+            }
+
+            function onChallengeLengthInputChange() {
+                updateChallengeIndicators();
+            }
+
+            function validateEditChallenge() {
+                const input = document.getElementById('edit-challenge-input');
+                const errEl = document.getElementById('edit-challenge-error');
+                const saveBtn = document.getElementById('save-edit-challenge');
+                const candidate = parseInt(input.value, 10);
+                const minVal = 1, maxVal = 128;
+                const valid = !Number.isNaN(candidate) && candidate >= minVal && candidate <= maxVal;
+                if (!valid) {
+                    input.classList.remove('border-gray-600', 'focus:border-primary-500', 'focus:ring-primary-500');
+                    input.classList.add('border-red-600', 'focus:border-red-500', 'focus:ring-red-500');
+                    errEl.classList.remove('hidden');
+                    if (Number.isNaN(candidate)) {
+                        errEl.textContent = 'Please enter a number.';
+                    } else if (candidate < minVal) {
+                        errEl.textContent = `Minimum length is ${minVal}.`;
+                    } else if (candidate > maxVal) {
+                        errEl.textContent = `Maximum length is ${maxVal}.`;
+                    }
+                } else {
+                    input.classList.remove('border-red-600', 'focus:border-red-500', 'focus:ring-red-500');
+                    input.classList.add('border-gray-600', 'focus:border-primary-500', 'focus:ring-primary-500');
+                    errEl.classList.add('hidden');
+                    errEl.textContent = '';
+                }
+                setButtonEnabled(saveBtn, valid && candidate !== parseInt(currentChallengeLength, 10));
+            }
+
+            async function loadSettings() {
+                const { data, status } = await fetchApi('/settings');
+
+                if (status === 200) {
+                    currentChallengeLength = data.challenge_length;
+
+                    // Update auto-restart toggle button
+                    const toggleButton = document.getElementById('toggle-auto-restart');
+                    const shutdownButton = document.getElementById('shutdown-app-btn');
+                    const shutdownContainer = shutdownButton ? shutdownButton.parentElement : null;
+                    if (data.auto_restart_enabled) {
+                        toggleButton.innerHTML = `
+                            <svg class="w-3 h-3 mr-1 inline" fill="currentColor" viewBox="0 0 20 20">
+                                <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/>
+                            </svg>
+                            Disable
+                        `;
+                        toggleButton.classList.remove('btn-primary', 'btn-danger');
+                        toggleButton.classList.add('btn-secondary');
+
+                        // Disable shutdown when auto-restart is enabled
+                        shutdownButton.disabled = true;
+                        shutdownButton.classList.add('opacity-50', 'cursor-not-allowed');
+                        shutdownButton.classList.remove('btn-danger');
+                        shutdownButton.classList.add('btn-secondary');
+                        shutdownButton.setAttribute('aria-disabled', 'true');
+                        shutdownButton.setAttribute('title', 'Disable auto-restart to shutdown the application');
+                        if (shutdownContainer) {
+                            shutdownContainer.setAttribute('title', 'Disable auto-restart to shutdown the application');
+                        }
+                    } else {
+                        toggleButton.textContent = 'Enable';
+                        toggleButton.classList.remove('btn-danger', 'btn-secondary');
+                        toggleButton.classList.add('btn-primary');
+
+                        // Enable shutdown when auto-restart is disabled
+                        shutdownButton.disabled = false;
+                        shutdownButton.classList.remove('opacity-50', 'cursor-not-allowed', 'btn-secondary');
+                        shutdownButton.classList.add('btn-danger');
+                        shutdownButton.removeAttribute('aria-disabled');
+                        shutdownButton.removeAttribute('title');
+                        if (shutdownContainer) {
+                            shutdownContainer.removeAttribute('title');
+                        }
+                    }
+                } else {
+                    showError('Failed to load settings');
+                }
+            }
+
+            async function handleSaveChallengeLength() {
+                const input = document.getElementById('challenge-length');
+                const challengeLength = parseInt(input.value, 10);
+
+                if (Number.isNaN(challengeLength) || challengeLength < 1 || challengeLength > 128) {
+                    showError('Challenge length must be between 1 and 128');
+                    return;
+                }
+
+                const currentLength = parseInt(currentChallengeLength, 10);
+
+                const doSave = async (challenge) => {
+                    const { status } = await fetchApi('/settings', {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ settings: { challenge_length: challengeLength }, challenge })
+                    });
+                    if (status === 200) {
+                        if (challenge) hideChallengeModal();
+                        currentChallengeLength = challengeLength;
+                        updateChallengeIndicators();
+                        showSuccess('Challenge length saved');
+                        switchToViewMode();
+                    } else {
+                        showError('Failed to update settings');
+                    }
+                };
+
+                if (challengeLength < currentLength) {
+                    getChallengeAndExecute(async (challenge) => { await doSave(challenge); });
+                } else {
+                    await doSave(null);
+                }
+            }
+
+            function handleCancelChallengeLength() {
+                const input = document.getElementById('challenge-length');
+                input.value = currentChallengeLength;
+                updateChallengeIndicators();
+                switchToViewMode();
+            }
+
+            async function updateSettingsWithChallenge(challengeLength, challenge) {
+                const { data, status } = await fetchApi('/settings', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        settings: { challenge_length: challengeLength },
+                        challenge
+                    })
+                });
+
+                if (status === 200) {
+                    if (challenge) hideChallengeModal(); // Only hide if challenge was shown
+                    showSuccess('Settings updated successfully');
+                } else {
+                    showError(data.detail || 'Failed to update settings');
+                }
+            }
+
+            async function handleAutoRestartToggle() {
+                // Get current settings to determine action
+                const { data: currentSettings } = await fetchApi('/settings');
+                const isEnabling = !currentSettings.auto_restart_enabled; // Toggle the current state
+
+                if (isEnabling) {
+                    // Enabling auto-restart - show confirmation modal
+                    showConfirmationModal(
+                        'Enable Auto-Restart',
+                        'Are you sure you want to enable auto-restart? The application will automatically restart if it stops running, preventing bypass attempts.',
+                        async () => {
+                            await updateAutoRestartSettings(true, null);
+                        }
+                    );
+                } else {
+                    // Disabling auto-restart - challenge required
+                    getChallengeAndExecute(async (challenge) => {
+                        await updateAutoRestartSettings(false, challenge);
+                    });
+                }
+            }
+
+            async function updateAutoRestartSettings(enabled, challenge) {
+                const { data, status } = await fetchApi('/settings', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        settings: { auto_restart_enabled: enabled },
+                        challenge
+                    })
+                });
+
+                if (status === 200) {
+                    if (challenge) hideChallengeModal(); // Only hide if challenge was shown
+                    await loadSettings(); // Refresh settings to update button state
+                    showSuccess(`Auto-restart ${enabled ? 'enabled' : 'disabled'} successfully`);
+                } else {
+                    showError(data.detail || 'Failed to update auto-restart setting');
+                }
+            }
+
+            async function handleShutdownApp() {
+                // Check if auto-restart is enabled - warn user if it is
+                const { data: currentSettings } = await fetchApi('/settings');
+
+                if (currentSettings.auto_restart_enabled) {
+                    showError('Cannot shutdown: Auto-restart is enabled. Disable auto-restart first to shutdown the application.');
+                    return;
+                }
+
+                showConfirmationModal(
+                    'Shutdown Application',
+                    'Are you sure you want to completely shutdown the application?',
+                    async () => {
+                        try {
+                            const { data, status } = await fetchApi('/shutdown', {
+                                method: 'POST'
+                            });
+
+                            if (status === 200) {
+                                showSuccess('Application shutting down...');
+                                // Hide UI after short delay
+                                setTimeout(() => {
+                                    document.body.innerHTML = '<div class="bg-darkbg text-gray-200 min-h-screen flex items-center justify-center"><div class="text-center"><h1 class="text-2xl font-bold text-primary-400 mb-4">Procrastinope</h1><p class="text-gray-400">Application has been shut down</p></div></div>';
+                                }, 1000);
+                            } else {
+                                showError(data.detail || 'Failed to shutdown application');
+                            }
+                        } catch (error) {
+                            // Expected - the process dies so connection will fail
+                            showSuccess('Application shutting down...');
+                            setTimeout(() => {
+                                document.body.innerHTML = '<div class="bg-darkbg text-gray-200 min-h-screen flex items-center justify-center"><div class="text-center"><h1 class="text-2xl font-bold text-primary-400 mb-4">Procrastinope</h1><p class="text-gray-400">Application has been shut down</p></div></div>';
+                            }, 1000);
+                        }
+                    },
+                    'This will stop all blocking and exit the program.'
+                );
+            }
+
+            // Generic Confirmation Modal
+            let confirmationCallback = null;
+
+            function showConfirmationModal(title, message, callback, warningText = null) {
+                const titleElement = document.getElementById('confirmation-title');
+                const confirmButton = document.getElementById('confirm-action');
+                const warningElement = document.getElementById('confirmation-warning');
+
+                titleElement.textContent = title;
+                document.getElementById('confirmation-message').textContent = message;
+                confirmationCallback = callback;
+
+                // Handle warning text
+                if (warningText) {
+                    warningElement.textContent = warningText;
+                    warningElement.classList.remove('hidden');
+                } else {
+                    warningElement.classList.add('hidden');
+                }
+
+                // Style based on the action type
+                if (title.toLowerCase().includes('shutdown')) {
+                    titleElement.className = 'text-xl font-semibold mb-4 text-red-400';
+                    confirmButton.className = 'btn btn-danger';
+                    confirmButton.textContent = 'Shutdown';
+                } else {
+                    titleElement.className = 'text-xl font-semibold mb-4 text-primary-400';
+                    confirmButton.className = 'btn btn-primary';
+                    confirmButton.textContent = 'Confirm';
+                }
+
+                document.getElementById('confirmation-modal').classList.remove('hidden');
+            }
+
+            function hideConfirmationModal() {
+                document.getElementById('confirmation-modal').classList.add('hidden');
+                confirmationCallback = null;
+            }
+
+            function executeConfirmationAction() {
+                if (confirmationCallback) {
+                    confirmationCallback();
+                }
+                hideConfirmationModal();
+            }
+
+            // UI Modals
+            function showCreateModal() {
+                document.getElementById('create-modal').classList.remove('hidden');
+                document.getElementById('new-blocklist-name').focus();
+                loadInlineSuggestedLists();
+            }
+
+            function hideCreateModal() {
+                document.getElementById('create-modal').classList.add('hidden');
+                document.getElementById('new-blocklist-name').value = '';
+            }
+
+
+            function showChallengeModal() {
+                document.getElementById('challenge-modal').classList.remove('hidden');
+                document.getElementById('challenge-input').focus();
+            }
+
+            function hideChallengeModal() {
+                document.getElementById('challenge-modal').classList.add('hidden');
+                // Also hide delete confirmation modal if it's open
+                document.getElementById('delete-confirmation-modal').classList.add('hidden');
+                pendingAction = null;
+            }
+
+            function showAddItemModal(blocklistName, blocklistType) {
+                const modal = document.getElementById('add-item-modal');
+                modal.dataset.blocklistName = blocklistName;
+                modal.dataset.blocklistType = blocklistType;
+
+                modal.classList.remove('hidden');
+                document.getElementById('new-item-value').focus();
+            }
+
+            function hideAddItemModal() {
+                document.getElementById('add-item-modal').classList.add('hidden');
+                document.getElementById('new-item-value').value = '';
+            }
+
+            function showDeleteConfirmationModal(blocklistName, isEnabled) {
+                const msg = document.getElementById('delete-confirmation-message');
+                msg.textContent = `Are you sure you want to delete the block list "${blocklistName}"?`;
+                document.getElementById('delete-confirmation-modal').classList.remove('hidden');
+
+                // Store the blocklist info for the confirmation
+                const confirmBtn = document.getElementById('confirm-delete');
+                confirmBtn.dataset.operation = 'delete-blocklist';
+                confirmBtn.dataset.blocklistName = blocklistName;
+                confirmBtn.dataset.blocklistEnabled = isEnabled;
+            }
+
+            function showEnableConfirmationModal(blocklistName) {
+                const msg = document.getElementById('delete-confirmation-message');
+                msg.textContent = `Are you sure you want to enable "${blocklistName}"?`;
+
+                // Change the modal title
+                const modalTitle = document.querySelector('#delete-confirmation-modal h3');
+                const originalTitle = modalTitle.textContent;
+                modalTitle.textContent = 'Enable Block List';
+                modalTitle.className = 'text-xl font-semibold mb-4 text-primary-400'; // Change color from red to primary
+
+                // Change the subtitle message to show enable-specific text
+                const undoMessage = document.querySelector('#delete-confirmation-modal p:nth-of-type(2)');
+                const originalUndoText = undoMessage.textContent;
+                undoMessage.textContent = 'This will start blocking all websites in this list.';
+                undoMessage.dataset.originalText = originalUndoText;
+
+                document.getElementById('delete-confirmation-modal').classList.remove('hidden');
+
+                // Change the button text for this operation
+                const confirmBtn = document.getElementById('confirm-delete');
+                const originalText = confirmBtn.textContent;
+                confirmBtn.textContent = 'Enable';
+                confirmBtn.className = 'btn btn-primary'; // Change from danger to primary button
+                confirmBtn.dataset.operation = 'enable-blocklist';
+                confirmBtn.dataset.blocklistName = blocklistName;
+                confirmBtn.dataset.originalButtonText = originalText;
+                confirmBtn.dataset.originalTitle = originalTitle;
+                confirmBtn.dataset.originalClass = 'btn btn-danger';
+            }
+
+            function showItemRemovalConfirmationModal(blocklistName, item) {
+                const msg = document.getElementById('delete-confirmation-message');
+                msg.textContent = `Remove "${item}" from "${blocklistName}"?`;
+                document.getElementById('delete-confirmation-modal').classList.remove('hidden');
+
+                const confirmBtn = document.getElementById('confirm-delete');
+                confirmBtn.dataset.operation = 'remove-item';
+                confirmBtn.dataset.blocklistName = blocklistName;
+                confirmBtn.dataset.itemName = item;
+            }
+
+            function hideDeleteConfirmationModal() {
+                document.getElementById('delete-confirmation-modal').classList.add('hidden');
+
+                // Restore original button text and styling if they were changed
+                const confirmBtn = document.getElementById('confirm-delete');
+                if (confirmBtn.dataset.originalButtonText) {
+                    confirmBtn.textContent = confirmBtn.dataset.originalButtonText;
+                    delete confirmBtn.dataset.originalButtonText;
+                }
+                if (confirmBtn.dataset.originalClass) {
+                    confirmBtn.className = confirmBtn.dataset.originalClass;
+                    delete confirmBtn.dataset.originalClass;
+                }
+
+                // Restore original modal title if it was changed
+                if (confirmBtn.dataset.originalTitle) {
+                    const modalTitle = document.querySelector('#delete-confirmation-modal h3');
+                    modalTitle.textContent = confirmBtn.dataset.originalTitle;
+                    modalTitle.className = 'text-xl font-semibold mb-4 text-red-400'; // Restore red color
+                    delete confirmBtn.dataset.originalTitle;
+
+                    // Restore the original subtitle message
+                    const undoMessage = document.querySelector('#delete-confirmation-modal p:nth-of-type(2)');
+                    if (undoMessage.dataset.originalText) {
+                        undoMessage.textContent = undoMessage.dataset.originalText;
+                        delete undoMessage.dataset.originalText;
+                    }
+                }
+            }
+
+            function confirmDelete() {
+                const confirmBtn = document.getElementById('confirm-delete');
+                const operation = confirmBtn.dataset.operation;
+
+                // Always hide confirmation modal when user confirms
+                hideDeleteConfirmationModal();
+
+                if (operation === 'delete-blocklist') {
+                    const blocklistName = confirmBtn.dataset.blocklistName;
+                    const isEnabled = confirmBtn.dataset.blocklistEnabled === 'true';
+                    if (isEnabled) {
+                        getChallengeAndExecute((challenge) => deleteBlockList(blocklistName, challenge));
+                    } else {
+                        deleteBlockList(blocklistName);
+                    }
+                } else if (operation === 'enable-blocklist') {
+                    const blocklistName = confirmBtn.dataset.blocklistName;
+                    enableBlockList(blocklistName);
+                } else if (operation === 'remove-item') {
+                    const blocklistName = confirmBtn.dataset.blocklistName;
+                    const itemName = confirmBtn.dataset.itemName;
+                    removeItem(blocklistName, itemName, null);
+                }
+
+                // Restore original button text and styling if they were changed
+                if (confirmBtn.dataset.originalButtonText) {
+                    confirmBtn.textContent = confirmBtn.dataset.originalButtonText;
+                    delete confirmBtn.dataset.originalButtonText;
+                }
+                if (confirmBtn.dataset.originalClass) {
+                    confirmBtn.className = confirmBtn.dataset.originalClass;
+                    delete confirmBtn.dataset.originalClass;
+                }
+
+                // Restore original modal title if it was changed
+                if (confirmBtn.dataset.originalTitle) {
+                    const modalTitle = document.querySelector('#delete-confirmation-modal h3');
+                    modalTitle.textContent = confirmBtn.dataset.originalTitle;
+                    modalTitle.className = 'text-xl font-semibold mb-4 text-red-400'; // Restore red color
+                    delete confirmBtn.dataset.originalTitle;
+
+                    // Restore the original subtitle message
+                    const undoMessage = document.querySelector('#delete-confirmation-modal p:nth-of-type(2)');
+                    if (undoMessage.dataset.originalText) {
+                        undoMessage.textContent = undoMessage.dataset.originalText;
+                        delete undoMessage.dataset.originalText;
+                    }
+                }
+
+                // Cleanup stored data
+                delete confirmBtn.dataset.operation;
+                delete confirmBtn.dataset.blocklistName;
+                delete confirmBtn.dataset.blocklistEnabled;
+                delete confirmBtn.dataset.itemName;
+            }
+
+            // Toast Notifications
+            function showToast(message, type = 'success') {
+                const toastContainer = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+
+                const bgColor = type === 'success' ? 'bg-green-600' : 'bg-red-600';
+                toast.className = `${bgColor} text-white px-6 py-3 rounded-lg shadow-lg max-w-md opacity-0 transform transition-all duration-300 ease-in-out text-center`;
+                toast.textContent = message;
+
+                toastContainer.appendChild(toast);
+
+                // Animate in
+                setTimeout(() => {
+                    toast.classList.remove('opacity-0');
+                    toast.classList.add('opacity-100');
+                }, 10);
+
+                // Auto remove after 3 seconds
+                setTimeout(() => {
+                    toast.classList.remove('opacity-100');
+                    toast.classList.add('opacity-0');
+                    setTimeout(() => {
+                        if (toast.parentNode) {
+                            toast.parentNode.removeChild(toast);
+                        }
+                    }, 300);
+                }, 3000);
+            }
+
+            function showError(message) {
+                showToast(message, 'error');
+            }
+
+            function showSuccess(message) {
+                showToast(message, 'success');
+            }
+
+            // Inline suggested lists
+            async function loadInlineSuggestedLists() {
+                const suggestedEl = document.getElementById('suggested-inline');
+                if (!suggestedEl) return;
+                suggestedEl.innerHTML = '<div class="text-gray-500 text-sm">Loading suggestions...</div>';
+                // Add cache-busting param to avoid aggressive caches
+                const suggestedResp = await fetchApi(`/suggested-blocklists?_=${Date.now()}`);
+                const data = suggestedResp.data;
+                const status = suggestedResp.status;
+                if (status !== 200 || !Array.isArray(data)) {
+                    suggestedEl.innerHTML = '<div class="text-red-500 text-sm">Failed to load suggestions</div>';
+                    return;
+                }
+                // Filter out lists already present
+                const currentResp = await fetchApi(`/blocklists?_=${Date.now()}`);
+                const currentLists = Array.isArray(currentResp.data) ? currentResp.data : [];
+                const listsStatus = currentResp.status;
+                const existingNames = new Set(
+                    (listsStatus === 200 ? currentLists : [])
+                        .map(l => (l.name || '').toString().trim().toLowerCase())
+                );
+                const filtered = data
+                    .filter(l => l && typeof l.name === 'string')
+                    .filter(l => !existingNames.has(l.name.toString().trim().toLowerCase()));
+                const toRender = data;
+                suggestedEl.innerHTML = '';
+                toRender.forEach(list => {
+                    const row = document.createElement('div');
+                    const alreadyAdded = existingNames.has((list.name || '').toString().trim().toLowerCase());
+
+                    row.className = `group ${alreadyAdded ? 'cursor-default opacity-50' : 'cursor-pointer hover:bg-darkhighlight'} bg-darkbg border border-gray-700 rounded-lg p-3 transition-colors`;
+
+                    row.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2">
+                                    <div class="text-sm font-medium text-white">${list.name}</div>
+                                    <div class="text-xs bg-primary-600 text-white px-2 py-1 rounded">${list.items.length} websites</div>
+                                </div>
+                                <div class="text-xs text-gray-400 mt-1">${list.description}</div>
+                            </div>
+                            <div class="ml-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                                ${alreadyAdded
+                                    ? '<span class="text-xs text-gray-500">✓ Added</span>'
+                                    : '<span class="text-xs text-primary-400">Click to add →</span>'}
+                            </div>
+                        </div>
+                    `;
+
+                    if (!alreadyAdded) {
+                        row.addEventListener('click', async () => {
+                            await addSuggestedInline(list);
+                        });
+                    }
+
+                    suggestedEl.appendChild(row);
+                });
+            }
+
+            async function addSuggestedInline(suggestedList) {
+                // Create list
+                const make = await fetchApi('/blocklists', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: suggestedList.name, type: suggestedList.type })
+                });
+                if (make.status !== 200) {
+                    showError(make.data?.detail || 'Failed to create suggested block list');
+                    return;
+                }
+                // Bulk add items sequentially (keeps API simple)
+                let count = 0;
+                for (const item of suggestedList.items) {
+                    const r = await fetchApi(`/blocklists/${encodeURIComponent(suggestedList.name)}/items`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item })
+                    });
+                    if (r.status === 200) count++;
+                }
+                showSuccess(`Added "${suggestedList.name}" with ${count} items`);
+                await loadInlineSuggestedLists();
+                await loadBlockLists();
+            }
+
+        });
+    </script>
+</body>
+</html>
